@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>聖誕 Charades 圖片抽題器</title>
+  <style>
+    :root {
+      --bg: #0b2419;
+      --bg-grad: radial-gradient(circle at top, #154731 0%, #0b2419 65%, #06140e 100%);
+      --panel: rgba(18, 52, 37, 0.92);
+      --panel-border: rgba(251, 191, 36, 0.35);
+      --red: #d92638;
+      --red-dark: #9f1222;
+      --green: #16a34a;
+      --gold: #fbbf24;
+      --text: #fffbeb;
+      --muted: #bbf7d0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background: var(--bg-grad);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 2px solid var(--panel-border);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      color: var(--gold);
+    }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    button, .upload-btn {
+      border: 1px solid rgba(255,255,255,0.16);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      background: #1b4d36;
+      color: var(--text);
+      transition: transform 0.08s ease, filter 0.15s ease;
+    }
+    button:hover, .upload-btn:hover { filter: brightness(1.08); }
+    button:active { transform: scale(0.97); }
+    button.gold { background: var(--gold); color: #1f1300; border-color: #fef08a; }
+    button.correct { background: var(--green); color: #f0fdf4; border-color: #86efac; }
+    button.pass { background: var(--red); color: #fff1f2; border-color: #fda4af; }
+    button.muted-off { opacity: 0.6; }
+    input[type="file"] { display: none; }
+    input[type="number"] {
+      width: 72px;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--panel-border);
+      background: #081b12;
+      color: var(--text);
+      font-size: 14px;
+    }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 18px;
+      padding: 20px;
+      max-width: 1300px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    @media (max-width: 920px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .stage {
+      background: var(--panel);
+      border: 2px solid var(--panel-border);
+      border-radius: 22px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 500px;
+      position: relative;
+      text-align: center;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.35);
+    }
+    .top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    .scoreboard {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 800;
+      background: rgba(8, 27, 18, 0.75);
+      border: 1px solid var(--panel-border);
+    }
+    .badge.ok { color: #86efac; border-color: rgba(34,197,94,0.5); }
+    .badge.skip { color: #fda4af; border-color: rgba(244,63,94,0.5); }
+    .timer {
+      font-size: 36px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--gold);
+      text-shadow: 0 0 14px rgba(251,191,36,0.35);
+    }
+    .timer.warn {
+      color: #ff6b7a;
+      animation: pulse 0.6s infinite alternate;
+    }
+    @keyframes pulse {
+      from { transform: scale(1); }
+      to { transform: scale(1.08); }
+    }
+    .center-content {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 0;
+    }
+    .question-title {
+      font-size: clamp(28px, 4.5vw, 56px);
+      font-weight: 900;
+      margin: 0 0 18px;
+      color: #fef08a;
+      text-shadow: 0 3px 12px rgba(0,0,0,0.45);
+    }
+    .stage img {
+      max-width: 100%;
+      max-height: 330px;
+      border-radius: 16px;
+      object-fit: contain;
+      background: #081b12;
+      border: 2px solid rgba(251,191,36,0.4);
+      box-shadow: 0 12px 28px rgba(0,0,0,0.4);
+    }
+    .empty { color: var(--muted); font-size: 18px; line-height: 1.75; }
+    .action-bar {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: 100%;
+      padding-top: 8px;
+    }
+    .action-btn {
+      min-width: 170px;
+      padding: 15px 24px;
+      font-size: 20px;
+      border-radius: 16px;
+    }
+    .sidebar {
+      background: var(--panel);
+      border: 2px solid var(--panel-border);
+      border-radius: 22px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: 78vh;
+      overflow: auto;
+    }
+    .deck-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px;
+      border-radius: 12px;
+      background: rgba(8, 27, 18, 0.7);
+      border: 1px solid rgba(255,255,255,0.06);
+      font-size: 13px;
+    }
+    .deck-item.done { opacity: 0.55; border-color: rgba(34,197,94,0.45); }
+    .deck-item img {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+    .deck-item input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      border-radius: 6px;
+      padding: 4px 6px;
+    }
+    .deck-item input:focus {
+      outline: none;
+      border-color: var(--gold);
+      background: #081b12;
+    }
+    .status { color: var(--muted); font-size: 14px; }
+    .flash-ok { box-shadow: 0 0 0 4px rgba(34,197,94,0.85), 0 16px 40px rgba(0,0,0,0.35); }
+    .flash-pass { box-shadow: 0 0 0 4px rgba(244,63,94,0.85), 0 16px 40px rgba(0,0,0,0.35); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🎄 聖誕 Charades 抽題器</div>
+    <div class="controls">
+      <label class="upload-btn gold">
+        上傳圖片題庫
+        <input id="fileInput" type="file" accept="image/*" multiple />
+      </label>
+      <button id="drawBtn">開始 / 抽題 (Space)</button>
+      <button id="soundBtn">音效：開</button>
+      <button id="resetBtn">重置紀錄 (R)</button>
+      <button id="fullscreenBtn">全螢幕</button>
+    </div>
+    <div class="controls">
+      <span class="status" id="statusText">剩餘 0 / 0 題</span>
+      <label class="status">秒數：
+        <input id="secondsInput" type="number" min="10" max="600" value="60" />
+      </label>
+      <button id="timerToggleBtn">開始計時</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stage" id="stage">
+      <div class="top-bar">
+        <div class="scoreboard">
+          <span class="badge ok" id="correctBadge">Correct：0</span>
+          <span class="badge skip" id="passBadge">Pass：0</span>
+        </div>
+        <div class="timer" id="timerDisplay">60</div>
+      </div>
+
+      <div class="center-content">
+        <div class="empty" id="emptyState">
+          點選上方「上傳圖片題庫」選擇多張聖誕／派對圖片。<br />
+          系統會自動用檔名當作題目（右側可修改），按「開始 / 抽題」即可開始。
+        </div>
+        <h1 class="question-title" id="questionTitle" style="display:none;"></h1>
+        <img id="questionImg" style="display:none;" alt="題目圖片" />
+      </div>
+
+      <div class="action-bar">
+        <button class="action-btn pass" id="passBtn" disabled>⏭ Pass (←)</button>
+        <button class="action-btn correct" id="correctBtn" disabled>✅ Correct (→)</button>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <strong>🎁 題庫清單（可改題目名稱）</strong>
+      <div id="deckList"></div>
+    </aside>
+  </main>
+
+  <script>
+    const deck = []; // { id, name, url, solved }
+    let remainingIds = [];
+    let currentId = null;
+    let correctCount = 0;
+    let passCount = 0;
+    let soundEnabled = true;
+    let audioCtx = null;
+    let timerId = null;
+    let timeLeft = 60;
+
+    const fileInput = document.getElementById('fileInput');
+    const drawBtn = document.getElementById('drawBtn');
+    const passBtn = document.getElementById('passBtn');
+    const correctBtn = document.getElementById('correctBtn');
+    const soundBtn = document.getElementById('soundBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const timerToggleBtn = document.getElementById('timerToggleBtn');
+    const secondsInput = document.getElementById('secondsInput');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const statusText = document.getElementById('statusText');
+    const correctBadge = document.getElementById('correctBadge');
+    const passBadge = document.getElementById('passBadge');
+    const deckList = document.getElementById('deckList');
+    const stage = document.getElementById('stage');
+    const emptyState = document.getElementById('emptyState');
+    const questionTitle = document.getElementById('questionTitle');
+    const questionImg = document.getElementById('questionImg');
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playTone(freq, duration, delay = 0, type = 'triangle', gainPeak = 0.22) {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      const now = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.03);
+    }
+
+    function playCorrectSound() {
+      playTone(523.25, 0.14, 0, 'triangle', 0.25);     // C5
+      playTone(659.25, 0.14, 0.11, 'triangle', 0.25);  // E5
+      playTone(783.99, 0.18, 0.22, 'triangle', 0.28);  // G5
+      playTone(1046.5, 0.34, 0.34, 'sine', 0.3);       // C6
+    }
+
+    function playPassSound() {
+      playTone(392.0, 0.15, 0, 'sawtooth', 0.14);      // G4
+      playTone(293.66, 0.26, 0.14, 'sawtooth', 0.14);   // D4
+    }
+
+    function playTimeUpSound() {
+      playTone(440, 0.18, 0, 'square', 0.12);
+      playTone(440, 0.18, 0.24, 'square', 0.12);
+      playTone(349.23, 0.45, 0.48, 'square', 0.14);
+    }
+
+    function flashStage(cls) {
+      stage.classList.remove('flash-ok', 'flash-pass');
+      void stage.offsetWidth;
+      stage.classList.add(cls);
+      setTimeout(() => stage.classList.remove(cls), 420);
+    }
+
+    function stripExtension(filename) {
+      return filename.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    }
+
+    function updateHud() {
+      statusText.textContent = `剩餘 ${remainingIds.length} / ${deck.length} 題`;
+      correctBadge.textContent = `Correct：${correctCount}`;
+      passBadge.textContent = `Pass：${passCount}`;
+      const hasCurrent = Boolean(currentId);
+      passBtn.disabled = !hasCurrent;
+      correctBtn.disabled = !hasCurrent;
+    }
+
+    function renderDeck() {
+      deckList.innerHTML = '';
+      deck.forEach((item) => {
+        const row = document.createElement('div');
+        row.className = 'deck-item' + (item.solved ? ' done' : '');
+
+        const thumb = document.createElement('img');
+        thumb.src = item.url;
+        thumb.alt = item.name;
+
+        const input = document.createElement('input');
+        input.value = item.name;
+        input.addEventListener('change', (e) => {
+          item.name = e.target.value.trim() || '未命名題目';
+          if (currentId === item.id) questionTitle.textContent = item.name;
+        });
+
+        row.append(thumb, input);
+        deckList.appendChild(row);
+      });
+      updateHud();
+    }
+
+    fileInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const file of files) {
+        const id = crypto.randomUUID ? crypto.randomUUID() : String(Math.random());
+        const url = URL.createObjectURL(file);
+        deck.push({ id, name: stripExtension(file.name) || '未命名題目', url, solved: false });
+        remainingIds.push(id);
+      }
+      renderDeck();
+      fileInput.value = '';
+    });
+
+    function showQuestion(item) {
+      currentId = item.id;
+      emptyState.style.display = 'none';
+      questionTitle.style.display = 'block';
+      questionImg.style.display = 'block';
+      questionTitle.textContent = item.name;
+      questionImg.src = item.url;
+      updateHud();
+    }
+
+    function drawQuestion(keepTimer = false) {
+      if (deck.length === 0) {
+        alert('請先上傳圖片題庫！');
+        return;
+      }
+      if (remainingIds.length === 0) {
+        currentId = null;
+        stopTimer();
+        updateHud();
+        alert('所有題目都完成囉！可以按「重置紀錄」重新開始。');
+        return;
+      }
+      const candidates = remainingIds.length > 1
+        ? remainingIds.filter((id) => id !== currentId)
+        : remainingIds;
+      const pickedId = candidates[Math.floor(Math.random() * candidates.length)];
+      const item = deck.find((d) => d.id === pickedId);
+      if (!item) return;
+
+      showQuestion(item);
+      if (!keepTimer) resetTimer(Number(secondsInput.value) || 60);
+    }
+
+    function handleCorrect() {
+      if (!currentId) return;
+      const item = deck.find((d) => d.id === currentId);
+      if (item) item.solved = true;
+      remainingIds = remainingIds.filter((id) => id !== currentId);
+      correctCount += 1;
+      playCorrectSound();
+      flashStage('flash-ok');
+      renderDeck();
+      drawQuestion(true);
+    }
+
+    function handlePass() {
+      if (!currentId) return;
+      passCount += 1;
+      playPassSound();
+      flashStage('flash-pass');
+      updateHud();
+      drawQuestion(true);
+    }
+
+    function resetAll() {
+      stopTimer();
+      deck.forEach((d) => (d.solved = false));
+      remainingIds = deck.map((d) => d.id);
+      currentId = null;
+      correctCount = 0;
+      passCount = 0;
+      questionTitle.style.display = 'none';
+      questionImg.style.display = 'none';
+      emptyState.style.display = 'block';
+      resetTimer(Number(secondsInput.value) || 60);
+      renderDeck();
+    }
+
+    function stopTimer() {
+      clearInterval(timerId);
+      timerId = null;
+      timerToggleBtn.textContent = '開始計時';
+    }
+
+    function resetTimer(sec) {
+      stopTimer();
+      timeLeft = sec;
+      timerDisplay.textContent = String(timeLeft);
+      timerDisplay.classList.remove('warn');
+    }
+
+    timerToggleBtn.addEventListener('click', () => {
+      if (timerId) {
+        stopTimer();
+        return;
+      }
+      if (timeLeft <= 0) resetTimer(Number(secondsInput.value) || 60);
+      timerToggleBtn.textContent = '暫停計時';
+      timerId = setInterval(() => {
+        timeLeft -= 1;
+        timerDisplay.textContent = String(Math.max(0, timeLeft));
+        timerDisplay.classList.toggle('warn', timeLeft <= 10);
+        if (timeLeft <= 0) {
+          stopTimer();
+          playTimeUpSound();
+        }
+      }, 1000);
+    });
+
+    secondsInput.addEventListener('change', () => {
+      resetTimer(Number(secondsInput.value) || 60);
+    });
+
+    soundBtn.addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      soundBtn.textContent = soundEnabled ? '音效：開' : '音效：關';
+      soundBtn.classList.toggle('muted-off', !soundEnabled);
+      if (soundEnabled) playTone(659.25, 0.12, 0, 'sine', 0.18);
+    });
+
+    drawBtn.addEventListener('click', () => drawQuestion(false));
+    correctBtn.addEventListener('click', handleCorrect);
+    passBtn.addEventListener('click', handlePass);
+    resetBtn.addEventListener('click', resetAll);
+    fullscreenBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        drawQuestion(false);
+      } else if (e.code === 'ArrowRight' && !correctBtn.disabled) {
+        e.preventDefault();
+        handleCorrect();
+      } else if (e.code === 'ArrowLeft' && !passBtn.disabled) {
+        e.preventDefault();
+        handlePass();
+      } else if (e.key.toLowerCase() === 'r') {
+        resetAll();
+      }
+    });
+
+    updateHud();
+  </script>
+</body>
+</html>
